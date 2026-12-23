@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - '**'
+  pull_request:
+
+jobs:
+  build:
+    name: Build and Percy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '16'
+          cache: npm
+
+      - name: Use npm 7
+        run: npm install -g npm@7.x.x
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm install -g resume-cli@3.0.8
+          npm install --no-save @percy/script
+
+      - name: Build styles
+        run: npm run build:styles
+
+      - name: Run Percy visual tests
+        env:
+          PERCY_TOKEN: ${{ secrets.PERCY_TOKEN }}
+        run: |
+          resume serve --theme . --resume=example-resume.json --port 5001 --silent &
+          sleep 2s
+          npx percy exec -- node tests/percy.js
+
+  deploy:
+    name: Deploy to npm
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/') && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '16'
+          registry-url: https://registry.npmjs.org
+          cache: npm
+
+      - name: Use npm 7
+        run: npm install -g npm@7.x.x
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build styles
+        run: npm run build:styles
+
+      - name: Publish to npm
+        run: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
