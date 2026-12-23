@@ -8,7 +8,7 @@ resume.json
 .DS_Store
 .idea/
 .envrc
-.travis.yml
+.github/
 Kards10/less/
 Kards10/images/
 tests/
